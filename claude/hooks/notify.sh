@@ -24,8 +24,15 @@
 SOUND_FILE="/System/Library/Sounds/Bottle.aiff"
 SOUND_VOLUME="0.5"
 
+# The "Done" banner and sound when Claude finishes (the Stop event). Off by
+# choice; set to 1 to turn it back on. The hook stays registered either way, so
+# re-running claude/install.sh does not change this.
+NOTIFY_ON_STOP=0
+
 event="${1:-Notification}"
 input="$(cat 2>/dev/null)"
+
+[ "$event" = "Stop" ] && [ "$NOTIFY_ON_STOP" != 1 ] && exit 0
 
 command -v jq >/dev/null 2>&1 || exit 0
 command -v osascript >/dev/null 2>&1 || exit 0
@@ -62,7 +69,8 @@ case "$event" in
     # things: a permission request, and the prompt having sat idle for about a
     # minute. The second always follows a Stop that has already said the same
     # thing, so it arrives as a second banner for one event -- the checkmark and
-    # then the bell, same session, both meaning "your turn".
+    # then the bell, same session, both meaning "your turn". Still dropped while
+    # NOTIFY_ON_STOP is 0: that banner was turned off, not traded for this one.
     #
     # Filtered on the message rather than by unregistering the hook, because
     # dropping Notification would take the permission request with it. That one

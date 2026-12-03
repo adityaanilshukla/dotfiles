@@ -45,7 +45,8 @@ Installs Homebrew and everything in the `Brewfile` (~80 packages), then:
 - **Symlinks** every tracked config into place, and the git hooks.
 - **Claude Code hooks** — registers `claude/hooks/notify.sh` in
   `~/.claude/settings.json`, which posts a desktop banner and plays a sound
-  when a session finishes or needs input. Merged rather than symlinked, for the
+  when a session needs input. The same for a finished session is off; set
+  `NOTIFY_ON_STOP=1` in that script to turn it on. Merged rather than symlinked, for the
   same reason as `karabiner.json`: Claude Code writes to that file itself. The
   merge replaces its own entries instead of appending, because appending is how
   the machine this came from ended up firing two banners and two sounds per
