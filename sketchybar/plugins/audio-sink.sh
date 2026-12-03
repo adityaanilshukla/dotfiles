@@ -50,6 +50,7 @@ probe_slow() {
 # the name "EarPods" with transport USB, which matched neither the name arm nor
 # any transport arm and so drew the laptop glyph while they were plugged in.
 # The two words differ by a letter and it is an easy one to assume is covered.
+# `quark` is the Moondrop Quark2, USB earphones named by bare model.
 #
 # Known gap, inherited from the polybar version: USB or wired headphones whose
 # name is a bare model number ("WH-1000XM4") match nothing and fall through to
@@ -61,7 +62,7 @@ classify() {
   local dev="$1" transport="$2" icon
   shopt -s nocasematch
   case "$dev" in
-    *headphone*|*earphone*|*headset*|*earpod*|*airpod*|*buds*)
+    *headphone*|*earphone*|*headset*|*earpod*|*airpod*|*buds*|*quark*)
       icon="$SINK_HEADPHONES" ;;
     *)
       case "$transport" in
