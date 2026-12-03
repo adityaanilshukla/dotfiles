@@ -1,117 +1,28 @@
-#!/usr/bin/osascript -l JavaScript
-// Dismisses the most recent notification banner, or with --all every banner
-// currently on screen. Unlike `killall NotificationCenter`
-// (which just crash-restarts the renderer; the banner reappears and finishes
-// its normal ~5s auto-hide countdown regardless, so that "fix" did nothing).
-// This walks System Events' accessibility tree for the NotificationCenter
-// process and presses each alert's real Close/Clear action, same as clicking
-// it by hand. Requires Accessibility permission (System Settings > Privacy &
-// Security > Accessibility) for whatever ends up running this; in practice
-// that's AeroSpace.app, since it's what spawns the process via exec-and-forget.
+#!/bin/sh
+# Dismiss the newest notification banner; --all for every one. Bound to
+# aerospace alt-shift-x, which karabiner also routes ctrl+shift+x to.
+#
+# The work is done by dismiss-notifications.swift, compiled on first use and
+# cached under ~/.cache. A press costs ~0.03s that way, against ~0.25s for the
+# JXA version (dismiss-notifications.js), which went through System Events and
+# paid an Apple Event round trip per property. The JXA version stays as the
+# fallback for when swiftc is unavailable (no Xcode command line tools).
+#
+# Recompiles whenever the .swift is newer than the binary, so editing the source
+# is enough. Full paths throughout: exec-and-forget runs this with PATH set to
+# /usr/bin:/bin and no login shell.
 
-function run(argv) {
-  // Default is one-at-a-time: close the banner currently on screen and stop.
-  // --all restores the original sweep, which kept closing until nothing
-  // dismissable was left.
-  //
-  // Measured, because the tree is not what you would guess. macOS only ever
-  // exposes ONE banner at a time here, whatever is being shown; the rest queue
-  // behind it. Posting from three different apps and walking the tree gives
-  // COUNT=1 showing the first-posted, and after a single close the walk gives
-  // COUNT=1 again showing the second. Same-app notifications are different
-  // again: they collapse into one grouped banner showing the newest, and
-  // closing that takes the whole group.
-  //
-  // This is exactly why the old sweep was destructive. One press drained the
-  // entire queue, because each close revealed the next and the loop kept going.
-  const closeAll = (argv || []).indexOf('--all') > -1;
+SELF=$(/usr/bin/readlink -f "$0")
+DIR=$(/usr/bin/dirname "$SELF")
+SRC="$DIR/dismiss-notifications.swift"
+BIN="${XDG_CACHE_HOME:-$HOME/.cache}/dismiss-notifications/dismiss-notifications"
 
-  const systemEvents = Application('System Events');
-  systemEvents.includeStandardAdditions = true;
+if [ ! -x "$BIN" ] || [ "$SRC" -nt "$BIN" ]; then
+  /bin/mkdir -p "$(/usr/bin/dirname "$BIN")"
+  # Per-process temp name: a spammed key can start several compiles at once.
+  /usr/bin/swiftc -O -o "$BIN.$$" "$SRC" 2>/dev/null && /bin/mv -f "$BIN.$$" "$BIN"
+  /bin/rm -f "$BIN.$$"
+fi
 
-  const notificationCenter = systemEvents.processes.byName('NotificationCenter');
-  if (notificationCenter.windows.length === 0) {
-    return 'no notification windows';
-  }
-
-  // Matched by prefix rather than an exact list. macOS renames these between
-  // releases: this looked for AXNotificationCenterAlert and
-  // AXNotificationCenterAlertStack, but macOS 26 calls a banner
-  // AXNotificationCenterBanner, so the walk sailed straight past the very
-  // thing it was meant to close and reported "no notification windows".
-  const ALERT_SUBROLE_PREFIX = 'AXNotificationCenter';
-
-  function isAlert(el) {
-    let subrole;
-    try { subrole = el.subrole(); } catch (e) { subrole = null; }
-    if (subrole && subrole.indexOf(ALERT_SUBROLE_PREFIX) === 0) return true;
-    // Fallback for a future rename: anything that offers a Close action is a
-    // dismissable banner regardless of what Apple decided to call it.
-    return closeAction(el) !== null;
-  }
-
-  // Returns the action object, not its name. An action's *name* is AXPress and
-  // the like; the human label lives in its *description*, so a byName lookup
-  // for "Close" finds nothing and the banner never closes.
-  const CLOSE_LABELS = ['Close', 'Clear All', 'Clear'];
-
-  function closeAction(el) {
-    let actions;
-    try { actions = el.actions(); } catch (e) { return null; }
-    for (const action of actions) {
-      let label;
-      try { label = action.description(); } catch (e) { continue; }
-      if (CLOSE_LABELS.indexOf(label) > -1) return action;
-    }
-    return null;
-  }
-
-  function findAlerts(elements, found, depth) {
-    if (depth > 12) return found;   // bounded: the tree is shallow in practice
-    for (const el of elements) {
-      if (isAlert(el)) {
-        found.push(el);
-        continue;                   // don't descend into a banner's own labels
-      }
-      let children;
-      try { children = el.uiElements(); } catch (e) { children = []; }
-      if (children.length > 0) findAlerts(children, found, depth + 1);
-    }
-    return found;
-  }
-
-  let closed = 0;
-  const deadline = Date.now() + 5000;
-  while (Date.now() < deadline) {
-    // Walk from the windows themselves rather than a hardcoded
-    // uiElements[0].uiElements[0] path. That path encoded one release's exact
-    // tree shape and would silently find nothing the moment Apple nested things
-    // differently, which is indistinguishable from having no notifications.
-    let windows;
-    try { windows = notificationCenter.windows(); } catch (e) { break; }
-    if (!windows || windows.length === 0) break;
-
-    const alerts = findAlerts(windows, [], 0);
-    if (alerts.length === 0) break;
-
-    let didClose = false;
-    for (const alert of alerts) {
-      const action = closeAction(alert);
-      if (!action) continue;
-      try {
-        // Never "press": that activates the notification and opens whatever
-        // app sent it, which is the opposite of dismissing it.
-        action.perform();
-        closed++;
-        didClose = true;
-        break;      // the tree is stale after a close; re-walk it
-      } catch (e) {
-        // element already gone, try the next one
-      }
-    }
-    if (!didClose) break;
-    if (!closeAll) break;
-  }
-
-  return 'closed ' + closed;
-}
+[ -x "$BIN" ] && exec "$BIN" "$@"
+exec /usr/bin/osascript -l JavaScript "$DIR/dismiss-notifications.js" "$@"
