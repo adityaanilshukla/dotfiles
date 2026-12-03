@@ -141,10 +141,14 @@ preset = 'qwerty'
 # Focus windows. Same four keys as the i3 config on brovo, which does not use
 # hjkl: the home row runs j-k-l-semicolon and the directions are laid over it as
 # left-right-up-down.
-alt-j = 'focus left'
-alt-k = 'focus right'
-alt-l = 'focus down'
-alt-semicolon = 'focus up'
+#
+# --boundaries all-monitors-outer-frame: at the edge of a monitor, focus moves
+# on to the monitor in that direction, as i3 does, instead of stopping. No wrap
+# at the outer edge (boundaries-action stays at its default, stop).
+alt-j = 'focus --boundaries all-monitors-outer-frame left'
+alt-k = 'focus --boundaries all-monitors-outer-frame right'
+alt-l = 'focus --boundaries all-monitors-outer-frame down'
+alt-semicolon = 'focus --boundaries all-monitors-outer-frame up'
 
 # i3 also binds mod+arrows for these four. NOT mirrored, and not by oversight.
 # The letters above are the ones actually used, and every arrow chord costs
