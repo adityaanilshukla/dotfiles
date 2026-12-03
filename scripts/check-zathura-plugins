@@ -171,10 +171,15 @@ itself in place. A `brew reinstall` will NOT fix this one.
 MSG
 fi
 
+# Labelled as fallback-only because, printed bare after the block above, it reads
+# as the primary fix. It is not: these plugins are only used when the GTK4 build
+# is absent, so when the GTK4 plugin has drifted too, this leaves the reader
+# that library and zp launch exactly as broken.
 if (( drift )); then
   cat <<'MSG'
 
-Rebuild the drifted homebrew plugins against what is installed now:
+Only for the homebrew fallback (not what library and zp launch). Rebuild its
+drifted plugins against what is installed now:
 
   brew reinstall --build-from-source zathura-pdf-mupdf zathura-pdf-poppler
 
